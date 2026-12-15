@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Ёлка с пожеланиями</title>
+<meta name="claude:search" content="Совместная новогодняя ёлка: каждый вводит имя, выбирает цвет шариков, вешает их на ёлку и пишет пожелания. Шарик можно взорвать, и пожелание вывалится наружу. Курсоры других людей видны с их именами. Похоже на онлайн-открытку или совместную доску.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg1:#0b1230;--bg2:#1a2a5c;--ink:#f4f1ff;--card:#ffffff1a}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,var(--bg2),var(--bg1) 70%) fixed;color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:hidden}
+h1{margin:14px 0 4px;text-align:center;font-size:clamp(20px,4vw,30px)}
+.sub{text-align:center;opacity:.75;font-size:14px;margin:0 12px 8px}
+#bar{display:none;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 10px}
+#bar .me{background:var(--card);padding:6px 12px;border-radius:99px;font-size:14px}
+.sw{width:26px;height:26px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}
+.sw.on{border-color:#fff;transform:scale(1.15)}
+#stage{position:relative;margin:6px auto;height:min(74vh,125vw);aspect-ratio:3/4;max-width:98vw;cursor:crosshair;user-select:none;touch-action:manipulation}
+#stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ball{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:0;cursor:pointer;padding:0;box-shadow:inset -5px -6px 9px #0004,inset 4px 4px 7px #fff8,0 2px 6px #0006;transition:transform .15s}
+.ball::before{content:"";position:absolute;left:50%;top:-6px;width:10px;height:7px;margin-left:-5px;background:#d9b44a;border-radius:2px}
+.ball:hover{transform:scale(1.18);z-index:5}
+.ball.wish::after{content:"✉";position:absolute;right:-6px;bottom:-6px;font-size:13px}
+.ball.mine{outline:2px dashed #fff9;outline-offset:3px}
+.ball .nm{display:none;position:absolute;left:50%;bottom:44px;transform:translateX(-50%);background:#000b;color:#fff;font-size:12px;padding:2px 8px;border-radius:8px;white-space:nowrap;pointer-events:none}
+.ball:hover .nm{display:block}
+.cur{position:absolute;pointer-events:none;z-index:20;transition:left .08s linear,top .08s linear}
+.cur i{display:block;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:14px solid var(--c);transform:rotate(-30deg)}
+.cur b{position:absolute;left:12px;top:10px;background:var(--c);color:#111;font-size:12px;padding:2px 8px;border-radius:8px;white-space:nowrap;font-weight:600}
+.bit{position:absolute;pointer-events:none;z-index:15;border-radius:50%}
+.slip{position:absolute;pointer-events:none;z-index:16;background:#fffbe6;color:#222;font-size:12px;padding:4px 8px;border-radius:3px;max-width:150px;box-shadow:0 2px 6px #0006}
+#wishes{max-width:900px;margin:10px auto 30px;padding:0 12px}
+#wishes h2{font-size:17px;margin:0 0 8px;text-align:center}
+#wl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.w{background:#fffbe6;color:#222;border-radius:6px;padding:10px 12px;border-top:6px solid var(--c);box-shadow:0 3px 8px #0005;font-size:14px;overflow-wrap:anywhere}
+.w small{display:block;margin-top:6px;opacity:.65}
+.empty{text-align:center;opacity:.6;font-size:14px}
+.ov{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.box{background:#1b2347;border:1px solid #fff3;border-radius:16px;padding:22px;width:min(420px,100%);text-align:center}
+.box h2{margin:0 0 12px}
+input,textarea{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #fff4;background:#0d1433;color:var(--ink)}
+textarea{height:100px;resize:vertical}
+.sws{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.sws .sw{width:34px;height:34px}
+button.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;background:#ffd24a;color:#222;margin:4px}
+button.btn.g{background:#ffffff26;color:var(--ink)}
+button.btn.r{background:#ff5a5a;color:#fff}
+#hint{text-align:center;font-size:13px;opacity:.7;margin:2px 10px}
+</style>
+</head>
+<body>
+<h1>🎄 Ёлка с пожеланиями</h1>
+<p class="sub">Вешайте шарики, пишите пожелания и взрывайте их — пожелания вывалятся наружу</p>
+<div id="bar"><span class="me" id="me"></span><span>Цвет:</span><span id="pal" style="display:flex;gap:8px"></span></div>
+<div id="hint"></div>
+<div id="stage">
+<svg viewBox="0 0 300 400" preserveAspectRatio="none">
+<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#0f5a2e"/><stop offset=".5" stop-color="#1d8a46"/><stop offset="1" stop-color="#0f5a2e"/></linearGradient></defs>
+<rect x="136" y="330" width="28" height="50" fill="#6b4423"/>
+<polygon points="150,22 62,150 238,150" fill="url(#g)"/>
+<polygon points="150,80 42,230 258,230" fill="url(#g)"/>
+<polygon points="150,150 22,335 278,335" fill="url(#g)"/>
+<polygon points="150,6 155,19 168,19 157,27 162,40 150,32 138,40 143,27 132,19 145,19" fill="#ffd24a"/>
+<rect x="0" y="380" width="300" height="20" fill="#e9eefc" opacity=".9"/>
+</svg>
+</div>
+<div id="wishes"><h2>Вывалившиеся пожелания</h2><div id="wl"></div></div>
+
+<div class="ov" id="login"><div class="box">
+<h2>Добро пожаловать!</h2>
+<input id="name" maxlength="20" placeholder="Твоё имя" autocomplete="off">
+<input id="code" maxlength="8" placeholder="Код комнаты (напр. ELKA7)" autocomplete="off" style="margin-top:10px;text-transform:uppercase;letter-spacing:2px;text-align:center">
+<div id="cerr" style="display:none;color:#ff8a8a;font-size:13px;margin-top:6px">Код: от 3 до 8 латинских букв или цифр</div>
+<div>Выбери цвет своих шариков</div>
+<div class="sws" id="sws"></div>
+<button class="btn" id="go">Войти по коду</button><button class="btn g" id="new">Создать новую комнату</button>
+<div style="font-size:13px;opacity:.7;margin-top:6px">Друзья заходят с тем же кодом и попадают на ту же ёлку</div>
+</div></div>
+<div class="ov" id="pop" style="display:none"><div class="box">
+<h2>Твоё пожелание</h2>
+<textarea id="wt" maxlength="200" placeholder="Напиши пожелание…"></textarea>
+<div><button class="btn" id="ws">Сохранить</button><button class="btn g" id="wc">Отмена</button><button class="btn r" id="wd">Снять шарик</button></div>
+</div></div>
+
+<script>
+const COLORS=["#e63946","#f4a300","#ffd93d","#2ec4b6","#3a86ff","#9b5de5","#ff6fb5","#f1f1f1"];
+const $=id=>document.getElementById(id);
+const stage=$("stage");
+let me={name:"",color:COLORS[0],uid:Math.random().toString(36).slice(2,10)};
+const col=()=>db.collection("rooms/"+me.code+"/balls");
+let balls=new Map(), db=null, room=null, editing=null, lastSent=0;
+try{const u=localStorage.getItem("yolka-uid");if(u)me.uid=u;else localStorage.setItem("yolka-uid",me.uid);const n=localStorage.getItem("yolka-name");if(n)$("name").value=n}catch(e){}
+
+function swatches(el,cb){el.textContent="";COLORS.forEach(c=>{const b=document.createElement("button");b.className="sw"+(c===me.color?" on":"");b.style.background=c;b.onclick=()=>{me.color=c;cb&&cb();[...el.children].forEach(x=>x.classList.toggle("on",x===b))};el.appendChild(b)})}
+swatches($("sws"));
+
+function cleanCode(s){return s.toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)}
+function enter(){
+  const n=$("name").value.trim();if(!n){$("name").focus();return}
+  const c=cleanCode($("code").value);if(c.length<3){$("cerr").style.display="block";$("code").focus();return}
+  me.name=n;me.code=c;try{localStorage.setItem("yolka-name",n)}catch(e){}
+  $("login").style.display="none";$("bar").style.display="flex";
+  $("me").textContent="👤 "+me.name+" · 🔑 "+c.toUpperCase();
+  swatches($("pal"),pushPresence);
+  $("hint").textContent="Нажми на ёлку — повесишь шарик. Нажми на свой шарик (с пунктирной рамкой) — напишешь пожелание, нажми ещё раз — он взорвётся.";
+  try{location.hash=c}catch(e){}
+  connect(c);
+}
+$("go").onclick=enter;
+$("new").onclick=()=>{
+  const al="abcdefghjkmnpqrstuvwxyz23456789";let c="";
+  for(let i=0;i<5;i++)c+=al[Math.floor(Math.random()*al.length)];
+  $("code").value=c;enter();
+};
+$("name").addEventListener("keydown",e=>{if(e.key==="Enter")$("go").click()});
+
+function inTree(x,y){return y>0.08&&y<0.84&&Math.abs(x-0.5)<=(y-0.04)/0.8*0.42}
+
+stage.addEventListener("click",e=>{
+  if(!me.name||e.target.closest(".ball"))return;
+  const r=stage.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  if(!inTree(x,y))return;
+  const id="b"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  save({id,x,y,color:me.color,name:me.name,uid:me.uid,wish:"",exploded:false,t:Date.now()});
+});
+
+function save(b){
+  balls.set(b.id,b);render();
+  if(db){col().doc(b.id).set(b).catch(()=>{})}
+}
+function remove(id){
+  balls.delete(id);render();
+  if(db){col().doc(id).delete().catch(()=>{})}
+}
+
+function render(){
+  stage.querySelectorAll(".ball").forEach(n=>n.remove());
+  const done=[];
+  balls.forEach(b=>{
+    if(b.exploded){done.push(b);return}
+    const el=document.createElement("button");
+    const mine=b.uid===me.uid;
+    el.className="ball"+(mine?" mine":"")+(b.wish&&mine?" wish":"");
+    el.style.left=b.x*100+"%";el.style.top=b.y*100+"%";
+    el.style.background="radial-gradient(circle at 32% 30%,#fff9,"+b.color+" 45%,"+b.color+")";
+    const nm=document.createElement("span");nm.className="nm";nm.textContent=mine?"твой шарик":b.name;el.appendChild(nm);
+    el.onclick=ev=>{ev.stopPropagation();if(!me.name)return;
+      if(!mine){return}
+      if(b.wish){explode(b)}else{openPop(b)}
+    };
+    stage.appendChild(el);
+  });
+  done.sort((a,b)=>(b.t||0)-(a.t||0));
+  const wl=$("wl");wl.textContent="";
+  if(!done.length){const d=document.createElement("div");d.className="empty";d.textContent="Пока ни один шарик не взорвали";wl.appendChild(d)}
+  done.forEach(b=>{const d=document.createElement("div");d.className="w";d.style.setProperty("--c",b.color);
+    d.textContent=b.wish;const s=document.createElement("small");s.textContent="— "+b.name;d.appendChild(s);wl.appendChild(d)});
+}
+
+function openPop(b){editing=b;$("wt").value=b.wish||"";$("pop").style.display="flex";setTimeout(()=>$("wt").focus(),50)}
+$("wc").onclick=()=>{$("pop").style.display="none";editing=null};
+$("ws").onclick=()=>{
+  const w=$("wt").value.trim();if(!editing||!w){$("wt").focus();return}
+  save({...editing,wish:w});$("pop").style.display="none";editing=null;
+};
+$("wd").onclick=()=>{if(editing)remove(editing.id);$("pop").style.display="none";editing=null};
+
+function boom(x,y,color,text){
+  const r=stage.getBoundingClientRect();
+  for(let i=0;i<26;i++){
+    const p=document.createElement("div");p.className="bit";
+    const s=4+Math.random()*7;p.style.cssText+="width:"+s+"px;height:"+s+"px;left:"+x*100+"%;top:"+y*100+"%;background:"+(i%3?color:"#fff");
+    stage.appendChild(p);
+    const a=Math.random()*6.28,d=30+Math.random()*90;
+    p.animate([{transform:"translate(0,0)",opacity:1},{transform:"translate("+Math.cos(a)*d+"px,"+(Math.sin(a)*d+60)+"px)",opacity:0}],{duration:700+Math.random()*400,easing:"ease-out"}).onfinish=()=>p.remove();
+  }
+  const sl=document.createElement("div");sl.className="slip";sl.textContent=text||"✉";
+  sl.style.left=Math.min(x*100,70)+"%";sl.style.top=y*100+"%";stage.appendChild(sl);
+  sl.animate([{transform:"translateY(0) rotate(-6deg)",opacity:1},{transform:"translateY("+(r.height*(0.95-y))+"px) rotate(8deg)",opacity:1,offset:.8},{transform:"translateY("+(r.height*(0.95-y))+"px) rotate(8deg)",opacity:0}],{duration:2600,easing:"ease-in"}).onfinish=()=>sl.remove();
+}
+function explode(b){
+  boom(b.x,b.y,b.color,b.wish);
+  if(room)room.emit("boom",{x:b.x,y:b.y,c:b.color,w:b.wish.slice(0,80)}).catch(()=>{});
+  save({...b,exploded:true,t:Date.now()});
+}
+
+/* cursors */
+const curs=new Map();
+function pushPresence(){
+  if(!room||!me.name)return;
+  room.presence({name:me.name,color:me.color}).catch(()=>{});
+}
+window.addEventListener("mousemove",e=>{
+  if(!room||!me.name)return;const now=Date.now();if(now-lastSent<60)return;lastSent=now;
+  const r=stage.getBoundingClientRect();
+  room.presence({x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,name:me.name,color:me.color}).catch(()=>{});
+});
+function drawPeers(peers){
+  const seen=new Set();
+  peers.forEach(p=>{
+    if(p.isMe||p.kind!=="viewer")return;
+    const d=p.presence||{};
+    if(typeof d.name!=="string"||typeof d.x!=="number"||typeof d.y!=="number")return;
+    seen.add(p.peer);
+    let el=curs.get(p.peer);
+    if(!el){el=document.createElement("div");el.className="cur";el.appendChild(document.createElement("i"));el.appendChild(document.createElement("b"));stage.appendChild(el);curs.set(p.peer,el)}
+    const c=/^#[0-9a-f]{6}$/i.test(d.color)?d.color:"#fff";
+    el.style.setProperty("--c",c);
+    el.lastChild.textContent=d.name.slice(0,20);
+    el.style.left=Math.max(-.05,Math.min(1.05,d.x))*100+"%";
+    el.style.top=Math.max(-.05,Math.min(1.05,d.y))*100+"%";
+  });
+  curs.forEach((el,k)=>{if(!seen.has(k)){el.remove();curs.delete(k)}});
+}
+
+render();
+
+const h0=cleanCode(location.hash.slice(1));if(h0)$("code").value=h0;
+async function connect(c){
+  try{
+    db=await claude.use("db");
+    if(db){
+      col().onSnapshot(snap=>{
+        const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v&&typeof v.x==="number"&&typeof v.y==="number")m.set(d.id,{...v,id:d.id})});
+        balls=m;render();
+      },()=>{});
+    }
+  }catch(e){db=null}
+  try{
+    const base=await claude.use("room");
+    if(base){
+      room=await base.join(c);
+      room.onPeers(ch=>drawPeers(ch.peers),()=>{});
+      room.on("boom",m=>{if(m.isMe||!m.data)return;const d=m.data;
+        if(typeof d.x==="number"&&typeof d.y==="number")boom(d.x,d.y,/^#[0-9a-f]{6}$/i.test(d.c)?d.c:"#fff",String(d.w||""))},()=>{});
+      pushPresence();
+    }
+  }catch(e){room=null}
+}
+</script>
+</body>
+</html>
